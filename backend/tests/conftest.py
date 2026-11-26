@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import os
+import secrets
+
+os.environ.setdefault("JWT_SECRET_KEY", secrets.token_urlsafe(32))
+
 import pytest
 from fastapi.testclient import TestClient
 

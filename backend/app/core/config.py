@@ -2,13 +2,22 @@ from __future__ import annotations
 
 import os
 
+
+def _get_required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value or not value.strip():
+        raise RuntimeError(
+            f"Missing required environment variable: {name}. "
+            "Configure it in the environment before starting the application."
+        )
+    return value
+
+
 # Database configuration
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./app.db")
 
 # JWT configuration
-JWT_SECRET_KEY = os.getenv(
-    "JWT_SECRET_KEY", "dev-secret-key-replace-in-production-minimum-32-bytes-long"
-)
+JWT_SECRET_KEY = _get_required_env("JWT_SECRET_KEY")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
 
