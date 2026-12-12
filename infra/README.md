@@ -25,19 +25,35 @@ overage; its configured idle auto-pause delay is 60 minutes.
 ## Database access
 
 The migration identity and GitHub federation were provisioned on 2026-11-07.
-Database grants, runner connectivity and GitHub variables still require setup:
+The migration job uses GitHub-hosted `ubuntu-24.04` and Azure SQL's public endpoint.
+The server must have public network access enabled in **Selected networks** mode.
 
 1. As the Microsoft Entra database administrator, connect to **`rachunki-db`**
-   and run [grant-database-access.sql](sql/grant-database-access.sql). The migrator
-   gets schema-change/data permissions in `dbo`; the API gets CRUD permissions.
-   This requires Entra authentication on the SQL server and grants no server-wide
-   roles. Use this project's identities rather than another application's credentials.
-2. Provide a Linux x86-64 migration runner with routing and DNS to SQL's private
-   endpoint. It needs Azure CLI, unzip, support for `actions/setup-python`,
-   `libgssapi-krb5-2`, `libltdl7`, and access to GitHub, PyPI and Entra endpoints.
-   A standard GitHub-hosted runner has no access to the private endpoint by default.
-   Assign a dedicated label, such as `rachunki-sql`; PR jobs stay on hosted runners.
-3. Set the GitHub repository variables below. Obtain the public client ID with:
+   and run [grant-database-access.sql](sql/grant-database-access.sql). This gives
+   the migrator schema-change and data permissions in `dbo` and the API CRUD access.
+2. Deploy [migration-firewall.bicep](migration-firewall.bicep) once from the repo
+   root as an administrator who can create custom roles and assign them on the
+   SQL server. The role grants firewall rule creation and deletion on
+   `grandduchy-server`. The full subscription deployment includes this module.
+
+   ```sh
+   migration_principal_id=$(az identity show \
+     --resource-group rg-projekt-skryptowe-1-dev \
+     --name id-projekt-skryptowe-1-migrate \
+     --query principalId --output tsv)
+   az deployment group what-if \
+     --resource-group GrandDuchyResourceGroup-PolandCentral \
+     --template-file infra/migration-firewall.bicep \
+     --parameters sqlServerName=grandduchy-server migrationPrincipalId="$migration_principal_id"
+   az deployment group create \
+     --resource-group GrandDuchyResourceGroup-PolandCentral \
+     --template-file infra/migration-firewall.bicep \
+     --parameters sqlServerName=grandduchy-server migrationPrincipalId="$migration_principal_id"
+   ```
+
+3. Set `AZURE_SQL_MIGRATION_CLIENT_ID` in GitHub **Settings → Secrets and variables
+   → Actions → Variables** to the migration identity's public client ID. Retrieve
+   it with Azure CLI.
 
    ```sh
    az identity show \
@@ -46,16 +62,26 @@ Database grants, runner connectivity and GitHub variables still require setup:
      --query clientId --output tsv
    ```
 
-   | Variable | Value |
-   | --- | --- |
-   | `AZURE_SQL_MIGRATION_CLIENT_ID` | Migration identity's client ID |
-   | `AZURE_SQL_MIGRATION_RUNNER` | SQL-connected runner label |
+4. Start **Application CI/CD** on `main` from the Actions tab.
 
-The migration job uses OIDC and explicitly selects its Azure CLI credential.
-It runs `alembic upgrade head` and reference seeding from the validated backend
-ZIP, with the dependency versions resolved during CI. A failed migration/seed
-or missing configuration blocks both application deployments. Demo data is local
-only; migrations and seeds never run from API startup.
+The job signs in using OIDC, gets the runner's public IPv4 from `api.ipify.org`
+and adds a server firewall rule for that one address. It waits for an
+authenticated SQL connection using the Azure CLI credential, runs
+`alembic upgrade head` and reference seeding from the validated backend ZIP,
+then removes the rule even if migration or seeding fails. Both application
+deployments require a successful migration job, including firewall cleanup.
+Demo seeding is local. Migrations and seeding run as explicit commands.
+
+If the runner is forcibly terminated or the cleanup step fails, check the
+server's firewall rules. Substitute the workflow run ID and attempt number in
+the deletion command.
+
+```sh
+az sql server firewall-rule delete \
+  --resource-group GrandDuchyResourceGroup-PolandCentral \
+  --server grandduchy-server \
+  --name 'rachunki-gha-RUN_ID-RUN_ATTEMPT'
+```
 
 ## Frontend deployment token
 

@@ -133,27 +133,32 @@ jobs:
     name: Migrate Azure SQL
     needs: [frontend, backend]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ${{ vars.AZURE_SQL_MIGRATION_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
     env:
       APP_ENV: azure
+      AZURE_SQL_RESOURCE_GROUP: GrandDuchyResourceGroup-PolandCentral
+      AZURE_SQL_SERVER: grandduchy-server
       DB_HOST: grandduchy-server.database.windows.net
       DB_NAME: rachunki-db
       DB_AUTHENTICATION: ActiveDirectoryDefault
       AZURE_TOKEN_CREDENTIALS: AzureCliCredential
     steps:
-      - name: Check migration identity and network runner configuration
+      - name: Check migration identity configuration
         env:
           MIGRATION_CLIENT_ID: ${{ vars.AZURE_SQL_MIGRATION_CLIENT_ID }}
-          MIGRATION_RUNNER: ${{ vars.AZURE_SQL_MIGRATION_RUNNER }}
         run: |
-          if [ -z "$MIGRATION_CLIENT_ID" ] || [ -z "$MIGRATION_RUNNER" ]; then
-            echo '::error::Configure AZURE_SQL_MIGRATION_CLIENT_ID and AZURE_SQL_MIGRATION_RUNNER with SQL network access. See README.md.'
+          if [ -z "$MIGRATION_CLIENT_ID" ]; then
+            echo '::error::Set the AZURE_SQL_MIGRATION_CLIENT_ID repository variable. See infra/README.md.'
             exit 1
           fi
+      - name: Check out migration workflow scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download validated backend
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -173,15 +178,41 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt
+      - name: Install SQL driver system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgssapi-krb5-2 libltdl7
       - name: Sign in with the separate SQL migration identity
+        id: azure_login
         uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_SQL_MIGRATION_CLIENT_ID }}
           tenant-id: 2b21cb1e-3044-41f9-85d9-f592b1493d6f
-          allow-no-subscriptions: true
+          subscription-id: 8117cfd0-f60d-4827-95de-824dcf3e9959
+      - name: Allow this runner's IPv4 address in Azure SQL
+        id: open_sql_firewall
+        run: python .github/scripts/migration_firewall.py open
+      - name: Wait for an authenticated SQL connection
+        working-directory: ${{ env.MIGRATION_DIRECTORY }}
+        run: |
+          timeout 8m .venv/bin/python - <<'PY'
+          from db.config import connect, load_settings
+
+          engine = load_settings().engine(migration=True)
+          try:
+              with connect(engine, attempts=26, delay=15) as connection:
+                  connection.exec_driver_sql("SELECT 1")
+          finally:
+              engine.dispose()
+          PY
       - name: Apply pending schema migrations
+        timeout-minutes: 5
         working-directory: ${{ env.MIGRATION_DIRECTORY }}
         run: .venv/bin/python -m alembic upgrade head
       - name: Seed required reference data
+        timeout-minutes: 3
         working-directory: ${{ env.MIGRATION_DIRECTORY }}
         run: .venv/bin/python -m db.seed --profile reference
+      - name: Remove this attempt's Azure SQL firewall rule
+        if: always() && steps.azure_login.outcome == 'success' && steps.open_sql_firewall.outcome != 'skipped'
+        run: python .github/scripts/migration_firewall.py close

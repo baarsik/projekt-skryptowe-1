@@ -82,3 +82,18 @@ Copy this template to the end of the log and replace the placeholders:
   Alembic branch. Resolved README.md and frontend/README.md with concise current
   setup/check instructions; combined both AI.md histories and appended this entry.
   Kept the existing database migration gate and separate Azure guide.
+
+### 2026-12-12 — Issue #15, Application CI/CD run #5
+
+- Scope: Run deployment migrations on a standard GitHub-hosted runner using a
+  temporary Azure SQL firewall rule.
+- Changes: Updated `.github/workflows/ci-cd.yml` to use `ubuntu-24.04`, wait for
+  authenticated SQL access, and run migrations and reference seeding before both
+  deployments. Added `.github/scripts/migration_firewall.py` and tests in
+  `backend/tests/test_migration_firewall.py`. The helper resolves one public IPv4
+  via ipify and names the rule by run ID and attempt to isolate cleanup across
+  retries. Added `infra/migration-firewall.bicep`, wired it into `infra/main.bicep`,
+  and scoped the role to firewall rule creation and deletion on the SQL server.
+  Updated `README.md` and `infra/README.md` with setup and cleanup instructions.
+  Local SQL integration tests were skipped with Docker unavailable. Live
+  migration verification requires the Azure role and the updated workflow.
