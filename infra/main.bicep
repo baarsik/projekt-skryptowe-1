@@ -55,6 +55,15 @@ module database './database.bicep' = {
   }
 }
 
+module migrationFirewall './migration-firewall.bicep' = {
+  name: 'projekt-skryptowe-1-migration-firewall'
+  scope: sharedGroup
+  params: {
+    sqlServerName: sqlServerName
+    migrationPrincipalId: hosting.outputs.migrationPrincipalId
+  }
+}
+
 output frontendHostname string = hosting.outputs.frontendHostname
 output frontendResourceId string = hosting.outputs.frontendResourceId
 output backendResourceId string = hosting.outputs.backendResourceId
