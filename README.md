@@ -12,8 +12,9 @@ The proposed application scope is in [issue #11](https://github.com/baarsik/proj
 - **Database:** SQL Server/Azure SQL schema, Alembic migrations and repeatable
   reference/demo seeds. The HTTP API does not use the database yet.
 - **Deployment:** Azure hosting and a separate migration identity are provisioned.
-  SQL permissions, migration-runner connectivity and GitHub configuration are
-  still needed before the deployment workflow can complete.
+  The migration workflow uses a GitHub-hosted runner and a temporary Azure SQL
+  firewall rule. See the [Azure setup](infra/README.md#database-access) for the
+  required permissions and GitHub configuration.
 
 Authentication, household screens, expense/repayment logic, corrections, balances
 and CSV import/export remain planned.
@@ -35,8 +36,8 @@ TypeScript, build and static export validation, shared with deployment CI.
 Vitest application tests are not configured yet.
 
 [Main builds](.github/workflows/ci-cd.yml) validate the frontend and backend,
-apply database migrations and reference seeds, then deploy both applications.
-Both deployments require successful migrations and use the validated build
+apply database migrations and reference seeds, remove the temporary SQL firewall
+rule, then deploy both applications. Both deployments use the validated build
 artifacts. Only `main` can deploy, including manual runs.
 
 To block merges on failed CI, require `Frontend validation / Static frontend checks`
