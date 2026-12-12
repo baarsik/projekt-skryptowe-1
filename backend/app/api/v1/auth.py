@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -45,9 +46,11 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def ensure_utc(dt: datetime | None) -> datetime | None:
-    if dt is None:
-        return None
+def utc_now_naive() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def ensure_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=UTC)
     return dt.astimezone(UTC)
@@ -76,7 +79,14 @@ def signup(
         password_hash=hash_password(req.password),
     )
     db.add(new_user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username or email already registered",
+        ) from exc
     db.refresh(new_user)
 
     token, _ = create_access_token(
@@ -107,9 +117,9 @@ def signin(
     response: Response,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthResponse:
-    user = db.scalar(
-        select(User).where((User.username == req.username) | (User.email == req.username))
-    )
+    identifier = req.username
+    lookup_column = User.email if "@" in identifier else User.username
+    user = db.scalar(select(User).where(lookup_column == identifier))
     if not user or not verify_password(req.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -157,7 +167,7 @@ def logout(
             if not existing:
                 exp_timestamp = payload.get("exp")
                 expires_at = (
-                    datetime.fromtimestamp(exp_timestamp, tz=UTC)
+                    datetime.fromtimestamp(exp_timestamp, tz=UTC).replace(tzinfo=None)
                     if exp_timestamp
                     else None
                 )
@@ -192,7 +202,7 @@ def request_password_reset(
         )
 
     reset_token = secrets.token_urlsafe(32)
-    expires_at = utc_now() + timedelta(hours=PASSWORD_RESET_TOKEN_EXPIRE_HOURS)
+    expires_at = utc_now_naive() + timedelta(hours=PASSWORD_RESET_TOKEN_EXPIRE_HOURS)
 
     record = PasswordResetToken(
         user_id=user.id,
@@ -207,7 +217,6 @@ def request_password_reset(
 
     return PasswordResetResponse(
         message="Password reset instructions sent if email exists",
-        reset_token=reset_token,
     )
 
 
@@ -268,7 +277,7 @@ def change_password(
         if not existing:
             exp_timestamp = token_payload.get("exp")
             expires_at = (
-                datetime.fromtimestamp(exp_timestamp, tz=UTC)
+                datetime.fromtimestamp(exp_timestamp, tz=UTC).replace(tzinfo=None)
                 if exp_timestamp
                 else None
             )

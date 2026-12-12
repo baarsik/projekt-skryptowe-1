@@ -4,10 +4,10 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, relationship
 
 from app.core.database import Base
+from db import schema
 
 if TYPE_CHECKING:
     from app.models.expense import Expense, ExpenseSplit
@@ -16,22 +16,14 @@ if TYPE_CHECKING:
 
 
 class User(Base):
-    __tablename__ = "users"
+    __table__ = schema.users
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    username: Mapped[str] = mapped_column(
-        String(255), unique=True, index=True, nullable=False
-    )
-    email: Mapped[str] = mapped_column(
-        String(255), unique=True, index=True, nullable=False
-    )
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(datetime.UTC if hasattr(datetime, "UTC") else None),
-        nullable=False,
-    )
+    id: Mapped[uuid.UUID]
+    name: Mapped[str]
+    username: Mapped[str]
+    email: Mapped[str]
+    password_hash: Mapped[str]
+    created_at: Mapped[datetime]
 
     group_memberships: Mapped[list[GroupMember]] = relationship(
         "GroupMember", back_populates="user", cascade="all, delete-orphan"
@@ -55,43 +47,23 @@ class User(Base):
 
 
 class RevokedToken(Base):
-    __tablename__ = "revoked_tokens"
+    __table__ = schema.revoked_tokens
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    jti: Mapped[str] = mapped_column(
-        String(64), unique=True, index=True, nullable=False
-    )
-    user_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=True
-    )
-    revoked_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(datetime.UTC if hasattr(datetime, "UTC") else None),
-        nullable=False,
-    )
-    expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    id: Mapped[uuid.UUID]
+    jti: Mapped[str]
+    user_id: Mapped[uuid.UUID | None]
+    revoked_at: Mapped[datetime]
+    expires_at: Mapped[datetime | None]
 
 
 class PasswordResetToken(Base):
-    __tablename__ = "password_reset_tokens"
+    __table__ = schema.password_reset_tokens
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=False
-    )
-    token: Mapped[str] = mapped_column(
-        String(128), unique=True, index=True, nullable=False
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(datetime.UTC if hasattr(datetime, "UTC") else None),
-        nullable=False,
-    )
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID]
+    token: Mapped[str]
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    used: Mapped[bool]
 
     user: Mapped[User] = relationship("User")

@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, relationship
 
 from app.core.database import Base
+from db import schema
 
 if TYPE_CHECKING:
     from app.models.group import Group
@@ -16,10 +16,10 @@ if TYPE_CHECKING:
 
 
 class Category(Base):
-    __tablename__ = "categories"
+    __table__ = schema.categories
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    id: Mapped[int]
+    name: Mapped[str]
 
     expenses: Mapped[list[Expense]] = relationship(
         "Expense", back_populates="category"
@@ -27,33 +27,21 @@ class Category(Base):
 
 
 class Expense(Base):
-    __tablename__ = "expenses"
+    __table__ = schema.expenses
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    group_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("groups.id"), nullable=False
-    )
-    payer_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=False
-    )
-    category_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("categories.id"), nullable=False
-    )
-    description: Mapped[str] = mapped_column(String(255), nullable=False)
-    total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    split_method: Mapped[str] = mapped_column(String(50), nullable=False)
-    occurred_on: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(datetime.UTC if hasattr(datetime, "UTC") else None),
-        nullable=False,
-    )
+    id: Mapped[uuid.UUID]
+    group_id: Mapped[uuid.UUID]
+    payer_id: Mapped[uuid.UUID]
+    category_id: Mapped[int]
+    description: Mapped[str]
+    total_amount: Mapped[Decimal]
+    split_method: Mapped[str]
+    occurred_on: Mapped[date]
+    created_at: Mapped[datetime]
 
     group: Mapped[Group] = relationship("Group", back_populates="expenses")
     payer: Mapped[User] = relationship(
-        "User", back_populates="expenses", foreign_keys=[payer_id]
+        "User", back_populates="expenses", foreign_keys=[schema.expenses.c.payer_id]
     )
     category: Mapped[Category] = relationship("Category", back_populates="expenses")
     splits: Mapped[list[ExpenseSplit]] = relationship(
@@ -62,18 +50,14 @@ class Expense(Base):
 
 
 class ExpenseSplit(Base):
-    __tablename__ = "expense_splits"
+    __table__ = schema.expense_splits
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    expense_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("expenses.id"), nullable=False
-    )
-    debtor_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=False
-    )
-    amount_owed: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    id: Mapped[uuid.UUID]
+    expense_id: Mapped[uuid.UUID]
+    debtor_id: Mapped[uuid.UUID]
+    amount_owed: Mapped[Decimal]
 
     expense: Mapped[Expense] = relationship("Expense", back_populates="splits")
     debtor: Mapped[User] = relationship(
-        "User", back_populates="splits", foreign_keys=[debtor_id]
+        "User", back_populates="splits", foreign_keys=[schema.expense_splits.c.debtor_id]
     )

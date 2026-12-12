@@ -4,10 +4,10 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, relationship
 
 from app.core.database import Base
+from db import schema
 
 if TYPE_CHECKING:
     from app.models.expense import Expense
@@ -16,15 +16,11 @@ if TYPE_CHECKING:
 
 
 class Group(Base):
-    __tablename__ = "groups"
+    __table__ = schema.groups
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(datetime.UTC if hasattr(datetime, "UTC") else None),
-        nullable=False,
-    )
+    id: Mapped[uuid.UUID]
+    name: Mapped[str]
+    created_at: Mapped[datetime]
 
     members: Mapped[list[GroupMember]] = relationship(
         "GroupMember", back_populates="group", cascade="all, delete-orphan"
@@ -38,19 +34,11 @@ class Group(Base):
 
 
 class GroupMember(Base):
-    __tablename__ = "group_members"
+    __table__ = schema.group_members
 
-    group_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("groups.id"), primary_key=True
-    )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), primary_key=True
-    )
-    joined_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(datetime.UTC if hasattr(datetime, "UTC") else None),
-        nullable=False,
-    )
+    group_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID]
+    joined_at: Mapped[datetime]
 
     group: Mapped[Group] = relationship("Group", back_populates="members")
     user: Mapped[User] = relationship("User", back_populates="group_memberships")

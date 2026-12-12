@@ -59,6 +59,7 @@ def test_initial_migration_is_repeatable_and_matches_models(database):
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version", "users", "groups", "group_members", "categories",
                 "expenses", "expense_splits", "settlements",
+                "revoked_tokens", "password_reset_tokens",
             }
             assert compare_metadata(MigrationContext.configure(connection), metadata) == []
     finally:

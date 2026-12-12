@@ -4,6 +4,10 @@ param frontendName string
 param backendName string
 param appServicePlanId string
 param tags object
+param sqlServerHost string = 'grandduchy-server.database.windows.net'
+param databaseName string = 'rachunki-db'
+@secure()
+param jwtSecretKey string
 // GitHub's immutable subject prefix includes owner and repository IDs.
 param githubOidcSubjectPrefix string = 'repo:baarsik@10713566/projekt-skryptowe-1@1431996033'
 
@@ -53,6 +57,30 @@ resource backend 'Microsoft.Web/sites@2024-11-01' = {
         {
           name: 'ENABLE_ORYX_BUILD'
           value: 'true'
+        }
+        {
+          name: 'APP_ENV'
+          value: 'azure'
+        }
+        {
+          name: 'DB_HOST'
+          value: sqlServerHost
+        }
+        {
+          name: 'DB_NAME'
+          value: databaseName
+        }
+        {
+          name: 'DB_AUTHENTICATION'
+          value: 'ActiveDirectoryDefault'
+        }
+        {
+          name: 'COOKIE_SECURE'
+          value: 'true'
+        }
+        {
+          name: 'JWT_SECRET_KEY'
+          value: jwtSecretKey
         }
       ]
     }

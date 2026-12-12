@@ -4,18 +4,24 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+import app.models as _models
 from app.api.v1.auth import router as auth_router
-from app.core.database import init_db
+from app.core.database import dispose_engine, has_custom_session_factory, init_engine
 from app.core.middleware import AuthMiddleware
+
+_ = _models
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
-    yield
+    if not has_custom_session_factory():
+        init_engine()
+    try:
+        yield
+    finally:
+        if not has_custom_session_factory():
+            dispose_engine()
 
-
-init_db()
 
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(AuthMiddleware)

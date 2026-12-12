@@ -9,7 +9,7 @@ from sqlalchemy import select
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.config import COOKIE_NAME
-from app.core.database import SessionLocal
+from app.core.database import open_session
 from app.core.security import decode_access_token
 from app.models.user import RevokedToken, User
 
@@ -48,7 +48,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if token:
             payload = decode_access_token(token)
             if payload and "sub" in payload and "jti" in payload:
-                db = SessionLocal()
+                db = open_session()
                 try:
                     # Check token revocation
                     is_revoked = db.scalar(

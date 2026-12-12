@@ -9,6 +9,8 @@ param databaseName string = 'rachunki-db'
 param sqlServerName string = 'grandduchy-server'
 param sharedResourceGroupName string = 'GrandDuchyResourceGroup-PolandCentral'
 param sharedAppServicePlanName string = 'ASP-GrandDuchyResourceGroupPolandCe-9c45'
+@secure()
+param jwtSecretKey string
 
 var tags = {
   project: 'projekt-skryptowe-1'
@@ -36,6 +38,9 @@ module hosting './hosting.bicep' = {
     backendName: backendName
     appServicePlanId: resourceId(subscription().subscriptionId, sharedResourceGroupName, 'Microsoft.Web/serverfarms', sharedAppServicePlanName)
     tags: tags
+    sqlServerHost: '${sqlServerName}${environment().suffixes.sqlServerHostname}'
+    databaseName: databaseName
+    jwtSecretKey: jwtSecretKey
   }
 }
 

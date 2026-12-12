@@ -37,7 +37,7 @@ class StubEmailService(EmailService):
             reset_token=reset_token,
         )
         self.sent_emails.append(record)
-        logger.info("Stub email dispatched to %s with token: %s", to_email, reset_token)
+        logger.info("Stub password reset email recorded for %s", to_email)
 
     def clear(self) -> None:
         self.sent_emails.clear()

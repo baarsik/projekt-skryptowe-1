@@ -19,9 +19,12 @@ environment.update({
 for key in ("LOCAL_SQL_ADMIN_PASSWORD", "LOCAL_SQL_APP_PASSWORD"):
     environment[key] = "Aa1!" + secrets.token_hex(24)
     print(f"::add-mask::{environment[key]}", flush=True)
+environment["JWT_SECRET_KEY"] = secrets.token_urlsafe(32)
+print(f"::add-mask::{environment['JWT_SECRET_KEY']}", flush=True)
 keys = (
     "APP_ENV", "DB_HOST", "DB_NAME", "DB_USER", "LOCAL_SQL_PORT", "DB_INTEGRATION_TESTS",
     "COMPOSE_PROJECT_NAME", "LOCAL_SQL_ADMIN_PASSWORD", "LOCAL_SQL_APP_PASSWORD",
+    "JWT_SECRET_KEY",
 )
 with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
     for key in keys:

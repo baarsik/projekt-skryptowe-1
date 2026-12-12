@@ -8,10 +8,10 @@ SQLAlchemy models, and global route protection middleware. Database tooling in
 
 ## Implemented authentication & API behavior
 
-- **Sign up** (`POST /auth/signup`, alias `POST /auth/register`): registers a new user, hashes password with bcrypt, generates a JWT, and sets an `HttpOnly` cookie.
-- **Sign in** (`POST /auth/signin`, alias `POST /auth/login`): authenticates with username or email, sets an `HttpOnly` session cookie.
+- **Sign up** (`POST /auth/signup`, alias `POST /auth/register`): registers a new user (`username` cannot contain `@` or whitespace, keeping usernames distinct from email addresses), hashes password with bcrypt, generates a JWT, and sets an `HttpOnly` cookie.
+- **Sign in** (`POST /auth/signin`, alias `POST /auth/login`): authenticates unambiguously by email (when the identifier contains `@`) or username, and sets an `HttpOnly` session cookie.
 - **Password reset**:
-  - Request: `POST /auth/reset-password/request` (alias `POST /auth/forgot-password`). Generates a reset token using `StubEmailService`.
+  - Request: `POST /auth/reset-password/request` (alias `POST /auth/forgot-password`). Dispatches a reset token exclusively through `StubEmailService` and returns only a generic confirmation message.
   - Confirm: `POST /auth/reset-password` (alias `POST /auth/reset-password/confirm`). Validates the single-use reset token and updates the password hash.
 - **Change password** (`POST /auth/change-password`): requires a valid JWT cookie, verifies the current password, updates the hash, revokes the current token, and issues a fresh cookie.
 - **Log out** (`POST /auth/logout`): revokes the active token, clears the cookie, and silently returns success if the token is invalid or absent.
@@ -29,9 +29,11 @@ From the repository root:
 cp .env.example .env
 ```
 
-Set two different, strong local passwords in `.env`: `LOCAL_SQL_ADMIN_PASSWORD`
+Set two different, strong local SQL passwords in `.env`: `LOCAL_SQL_ADMIN_PASSWORD`
 and `LOCAL_SQL_APP_PASSWORD`. Use at least eight characters with three of:
-uppercase letters, lowercase letters, digits and symbols. Single-quote values
+uppercase letters, lowercase letters, digits and symbols. Also set a strong local
+`JWT_SECRET_KEY` (required at API startup), for example generated with
+`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Single-quote values
 containing `$`. Keep `.env` private.
 Retain `COMPOSE_PROJECT_NAME=rachunki-local` so existing volumes keep their names.
 
@@ -70,9 +72,11 @@ On Windows, use `.venv\Scripts\python.exe`. For native database commands, replac
 `backend/`. Linux also needs `libgssapi-krb5-2` and `libltdl7`; the tools image
 includes them.
 
-Local database commands load the root `.env`, preserving process environment
-values. `CI` or `APP_ENV=azure` disables dotenv loading. No migrations or seeds
-run when the API starts.
+Local database and API commands load the root `.env`, preserving process environment
+values. `CI` or `APP_ENV=azure` disables dotenv loading. The API connects to the
+configured SQL Server (`DB_HOST`, `DB_NAME`, `DB_USER`) with no SQLite fallback;
+start the Docker SQL container, run bootstrap/migrations, and set `JWT_SECRET_KEY`
+before starting `uvicorn`. No migrations or seeds run when the API starts.
 
 ## Change the schema
 
@@ -93,10 +97,10 @@ Follow the [phased compatibility rule](../AGENTS.md#database-compatibility-rule)
 add replacements and switch application usage before removing old structures in
 *a later deployment*. Downgrades can delete data and are never deployed automatically.
 
-To regenerate the initial [SQL script](../docs/schema.sql), from `backend/`:
+To regenerate the full [SQL script](../docs/schema.sql), from `backend/`:
 
 ```sh
-.venv/bin/python -m alembic upgrade 20261107_01 --sql > ../docs/schema.sql
+.venv/bin/python -m alembic upgrade head --sql > ../docs/schema.sql
 ```
 
 Use Alembic for normal migrations. The SQL script includes the version record
@@ -123,8 +127,9 @@ From `backend/` with the Python environment installed:
 .venv/bin/python -m pytest -q
 ```
 
-SQL integration tests are skipped by default. To include them, start local SQL
-and run from the repository root:
+SQL Server database and API integration tests (`test_database.py`, `test_auth.py`,
+`test_main.py`) are skipped by default while unit tests run without a database.
+To include all SQL-backed tests, start local SQL and run from the repository root:
 
 ```sh
 DB_INTEGRATION_TESTS=1 docker compose run --rm tools python -m pytest -q

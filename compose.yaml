@@ -38,6 +38,7 @@ services:
       DB_USER: ${DB_USER:-rachunki_app}
       LOCAL_SQL_ADMIN_PASSWORD: ${LOCAL_SQL_ADMIN_PASSWORD:?Set a local password in .env}
       LOCAL_SQL_APP_PASSWORD: ${LOCAL_SQL_APP_PASSWORD:?Set a local application password in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a local JWT_SECRET_KEY in .env}
       DB_INTEGRATION_TESTS: ${DB_INTEGRATION_TESTS:-0}
     depends_on:
       db:
