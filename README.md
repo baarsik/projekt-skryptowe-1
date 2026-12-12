@@ -7,17 +7,19 @@ The proposed application scope is in [issue #11](https://github.com/baarsik/proj
 
 - **Frontend:** Static English/Polish home and placeholder authentication screens
   built with Next.js, React and TypeScript.
-- **Backend:** Python 3.14/FastAPI starter with `GET /` returning
-  `{"msg": "Hello World"}`.
+- **Backend:** Modular Python 3.14/FastAPI application (`backend/app/`) with
+  cookie-based JWT authentication (sign up, sign in, password reset with stub
+  email service, password change, logout with token revocation), global route
+  protection middleware, and SQLAlchemy models.
 - **Database:** SQL Server/Azure SQL schema, Alembic migrations and repeatable
-  reference/demo seeds. The HTTP API does not use the database yet.
+  reference/demo seeds (`backend/db/`).
 - **Deployment:** Azure hosting and a separate migration identity are provisioned.
   The migration workflow uses a GitHub-hosted runner and a temporary Azure SQL
   firewall rule. See the [Azure setup](infra/README.md#database-access) for the
   required permissions and GitHub configuration.
 
-Authentication, household screens, expense/repayment logic, corrections, balances
-and CSV import/export remain planned.
+Frontend authentication integration, household screens, expense/repayment logic,
+corrections, balances and CSV import/export remain planned.
 
 ## Development
 

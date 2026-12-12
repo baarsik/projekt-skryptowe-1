@@ -109,6 +109,39 @@ INSERT INTO alembic_version (version_num) OUTPUT inserted.version_num VALUES ('2
 
 GO
 
+-- Running upgrade 20261107_01 -> 20261107_02
+
+CREATE TABLE revoked_tokens (
+    id UNIQUEIDENTIFIER NOT NULL, 
+    jti VARCHAR(64) NOT NULL, 
+    user_id UNIQUEIDENTIFIER NULL, 
+    revoked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), 
+    expires_at DATETIME2 NULL, 
+    CONSTRAINT pk_revoked_tokens PRIMARY KEY (id), 
+    CONSTRAINT uq_revoked_tokens_jti UNIQUE (jti), 
+    CONSTRAINT fk_revoked_tokens_user_id_users FOREIGN KEY(user_id) REFERENCES users (id)
+);
+
+GO
+
+CREATE TABLE password_reset_tokens (
+    id UNIQUEIDENTIFIER NOT NULL, 
+    user_id UNIQUEIDENTIFIER NOT NULL, 
+    token VARCHAR(128) NOT NULL, 
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), 
+    expires_at DATETIME2 NOT NULL, 
+    used BIT NOT NULL DEFAULT 0, 
+    CONSTRAINT pk_password_reset_tokens PRIMARY KEY (id), 
+    CONSTRAINT uq_password_reset_tokens_token UNIQUE (token), 
+    CONSTRAINT fk_password_reset_tokens_user_id_users FOREIGN KEY(user_id) REFERENCES users (id)
+);
+
+GO
+
+UPDATE alembic_version SET version_num='20261107_02' WHERE alembic_version.version_num = '20261107_01';
+
+GO
+
 COMMIT;
 
 GO

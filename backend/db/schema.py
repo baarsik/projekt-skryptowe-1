@@ -74,3 +74,18 @@ settlements = sa.Table(
     sa.CheckConstraint("amount > 0", name="positive_amount"),
     sa.CheckConstraint("sender_id <> receiver_id", name="different_participants"),
 )
+revoked_tokens = sa.Table(
+    "revoked_tokens", metadata, identifier(),
+    sa.Column("jti", sa.String(64), nullable=False, unique=True),
+    sa.Column("user_id", sa.Uuid(), sa.ForeignKey("users.id"), nullable=True),
+    timestamp("revoked_at"),
+    sa.Column("expires_at", DATETIME2(), nullable=True),
+)
+password_reset_tokens = sa.Table(
+    "password_reset_tokens", metadata, identifier(),
+    sa.Column("user_id", sa.Uuid(), sa.ForeignKey("users.id"), nullable=False),
+    sa.Column("token", sa.String(128), nullable=False, unique=True),
+    timestamp("created_at"),
+    sa.Column("expires_at", DATETIME2(), nullable=False),
+    sa.Column("used", sa.Boolean(), nullable=False, default=False, server_default=sa.false()),
+)

@@ -74,17 +74,29 @@ class Settings:
             host=self.host, port=self.port, database=database or self.database, query=query,
         )
 
-    def engine(self, *, migration=False, database=None):
+    def engine(self, *, migration=False, database=None, pooled=False):
+        options = {"hide_parameters": True, "connect_args": {"timeout": 10}}
+        if pooled:
+            options["pool_pre_ping"] = True
+        else:
+            options["poolclass"] = NullPool
         return create_engine(
             self.url(migration=migration, database=database),
-            poolclass=NullPool, hide_parameters=True, connect_args={"timeout": 10},
+            **options,
         )
 
 
-def load_settings():
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
+def load_local_dotenv():
     # CI/Azure use only process settings; a local file must never override them.
     if not os.environ.get("CI") and os.environ.get("APP_ENV") != "azure":
-        load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+        load_dotenv(ENV_FILE, override=False)
+
+
+def load_settings():
+    load_local_dotenv()
     return Settings.from_environment(os.environ)
 
 

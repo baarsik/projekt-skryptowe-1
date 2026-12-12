@@ -82,6 +82,10 @@ Copy this template to the end of the log and replace the placeholders:
   Alembic branch. Resolved README.md and frontend/README.md with concise current
   setup/check instructions; combined both AI.md histories and appended this entry.
   Kept the existing database migration gate and separate Azure guide.
+### 2026-11-07 — Backend user authentication and database models
+
+- Scope: Backend authentication flow, ER diagram database models, cookie-based JWT, and global route protection.
+- Changes: Implemented modular backend in `backend/app/` with auth endpoints (sign-up, sign-in, logout with token revocation, change/reset password), `AuthMiddleware` route protection, and SQLAlchemy models from the ER diagram. Used cookie-stored JWTs, bcrypt hashing, and a stub email service for password resets. Added dependencies (`sqlalchemy`, `pyjwt`, `bcrypt`), automated tests, and updated documentation.
 
 ### 2026-12-12 — Issue #15, Application CI/CD run #5
 
@@ -97,3 +101,13 @@ Copy this template to the end of the log and replace the placeholders:
   Updated `README.md` and `infra/README.md` with setup and cleanup instructions.
   Local SQL integration tests were skipped with Docker unavailable. Live
   migration verification requires the Azure role and the updated workflow.
+
+### 2026-12-12 — Address authentication PR review feedback and remove SQLite
+
+- Scope: Resolve PR review comments on authentication security, startup DDL, SQL Server integration, `JWT_SECRET_KEY` provisioning/documentation, test database isolation, and sign-in identifier disambiguation, removing SQLite in favor of the Docker SQL Server workflow.
+- Changes: Removed `DATABASE_URL`/SQLite fallback and startup `init_db()`/`create_all()` calls from `backend/app/core/config.py`, `backend/app/core/database.py`, `backend/app/core/middleware.py`, and `backend/app/main.py`, wiring the API directly to `backend/db/config.py` with local `.env` loading disabled in `CI` and `APP_ENV=azure`. Unified ORM models in `backend/app/models/` directly onto `backend/db/schema.py` tables, aligned `backend/app/schemas/expenses.py` and `backend/app/schemas/group.py`, added `revoked_tokens` and `password_reset_tokens` in Alembic revision `backend/migrations/versions/20261107_02_auth_tokens.py`, and updated `docs/schema.md` and `docs/schema.sql`. Removed `reset_token` from unauthenticated password-reset HTTP responses and info logs (`backend/app/api/v1/auth.py`, `backend/app/schemas/auth.py`, `backend/app/services/email.py`) and forbade `@` in `username` during registration so sign-in resolves email vs username unambiguously. Replaced the destructive `autouse` test fixture in `backend/tests/conftest.py` with isolated `rachunki_test_*` SQL Server databases guarded by `DB_INTEGRATION_TESTS=1`, updated `backend/tests/test_auth.py`, `backend/tests/test_main.py`, `backend/tests/test_config.py`, `backend/tests/test_database.py`, and `.github/scripts/start_test_database.py`, restored `.gitignore`, and documented/wired `JWT_SECRET_KEY` and Azure SQL App Service settings in `.env.example`, `compose.yaml`, `infra/hosting.bicep`, `infra/main.bicep`, `infra/hosting.dev.bicepparam`, `backend/README.md`, and `infra/README.md`. Live `DB_INTEGRATION_TESTS=1` SQL Server tests were not executed locally because the Docker daemon was stopped.
+
+### 2026-12-12 — Fix T-SQL BIT boolean comparison in password reset confirmation
+
+- Scope: Fix CI failure in `test_password_reset_flow_with_email_stub` against SQL Server (`Incorrect syntax near '0'` on `password_reset_tokens.used IS 0`).
+- Changes: Replaced `PasswordResetToken.used.is_(False)` with `PasswordResetToken.used == false()` in `backend/app/api/v1/auth.py` so T-SQL compiles a valid `BIT` equality check (`= 0`) instead of invalid `IS 0`, and added an MSSQL dialect compilation regression test in `backend/tests/test_config.py`.

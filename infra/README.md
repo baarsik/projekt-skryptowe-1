@@ -83,6 +83,29 @@ az sql server firewall-rule delete \
   --name 'rachunki-gha-RUN_ID-RUN_ATTEMPT'
 ```
 
+## API runtime settings
+
+The Python App Service connects to `rachunki-db` using its system-assigned managed
+identity (`APP_ENV=azure`, `DB_HOST`, `DB_NAME`, `DB_AUTHENTICATION=ActiveDirectoryDefault`,
+`COOKIE_SECURE=true`) and requires a strong `JWT_SECRET_KEY` in its App Service
+environment variables (`appSettings`). Never commit `JWT_SECRET_KEY` to `.bicepparam`
+or repository files.
+
+Generate a secret locally (e.g. `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`)
+and configure it in Azure App Service environment variables before deploying the API:
+
+```sh
+az webapp config appsettings set \
+  --resource-group rg-projekt-skryptowe-1-dev \
+  --name projekt-skryptowe-1-api-baarsik \
+  --settings JWT_SECRET_KEY='<generated-secret>'
+```
+
+Normal GitHub Actions code deployments (`Azure/webapps-deploy`) preserve App Service
+environment variables. When running Bicep deployments (`hosting.bicep` or `main.bicep`),
+pass `--parameters jwtSecretKey='<generated-secret>'` (or enter it at the Azure CLI
+prompt) so the `@secure()` template parameter preserves the secret in `appSettings`.
+
 ## Frontend deployment token
 
 The user must manually copy the Static Web App's **Manage deployment token**
