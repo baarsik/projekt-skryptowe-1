@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import false, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -228,7 +228,7 @@ def confirm_password_reset(
     record = db.scalar(
         select(PasswordResetToken).where(
             PasswordResetToken.token == req.token,
-            PasswordResetToken.used.is_(False),
+            PasswordResetToken.used == false(),
         )
     )
 

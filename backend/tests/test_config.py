@@ -119,3 +119,18 @@ def test_app_startup_fails_closed_without_sql_server_settings(monkeypatch):
 
     with pytest.raises(ValueError, match="DB_HOST and DB_NAME are required"), TestClient(app):
         pass
+
+
+def test_password_reset_bit_filter_compiles_for_sql_server():
+    from sqlalchemy import false, select
+    from sqlalchemy.dialects import mssql
+
+    from app.models.user import PasswordResetToken
+
+    stmt = select(PasswordResetToken).where(
+        PasswordResetToken.token == "sample-token",
+        PasswordResetToken.used == false(),
+    )
+    compiled_sql = str(stmt.compile(dialect=mssql.dialect()))
+    assert "password_reset_tokens.used = 0" in compiled_sql
+    assert " IS 0" not in compiled_sql
